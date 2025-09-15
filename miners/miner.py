@@ -4,8 +4,12 @@ import traceback
 
 import bittensor as bt
 
-from miners.api_manager import APIManager
-from miners.intelligence_provider import CompanyIntelligenceProvider
+import os
+import sys
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.append(BASE_DIR)
+
+from miners.new_provider import NewIntelligenceProvider
 from neurons.protocol import CompanyIntelligenceProtocol, CompanyIntelligenceSynapse, IntelligenceResponse
 
 
@@ -20,8 +24,7 @@ class CompanyIntelligenceMiner:
         self.subtensor = bt.subtensor(config=self.config)
         self.metagraph = self.subtensor.metagraph(self.config.netuid)
 
-        self.api_manager = APIManager()
-        self.intelligence_provider = CompanyIntelligenceProvider(self.api_manager)
+        self.intelligence_provider = NewIntelligenceProvider()
 
         self.axon = bt.axon(wallet=self.wallet, config=self.config)
 
@@ -73,6 +76,12 @@ class CompanyIntelligenceMiner:
             )
 
             bt.logging.info(f"🔄 Intelligence response: success={intelligence_response.success}")
+            bt.logging.info(intelligence_response.data)
+            
+            # Log confidence score for monitoring
+            if hasattr(intelligence_response, 'data') and 'confidenceScore' in intelligence_response.data:
+                confidence = intelligence_response.data['confidenceScore']
+                bt.logging.info(f"🎯 Confidence score: {confidence}")
 
             synapse.intelligence_response = intelligence_response
         except Exception as e:
@@ -125,9 +134,9 @@ class CompanyIntelligenceMiner:
                                 break
 
                         if our_uid is not None:
-                            bt.logging.info(f"🎯 Our UID: {our_uid}")
-                            bt.logging.info(f"💰 Our stake: {self.metagraph.total_stake[our_uid]}")
-                            bt.logging.info(f"🌐 Our axon: {self.metagraph.axons[our_uid].ip}:{self.metagraph.axons[our_uid].port}")
+                            # bt.logging.info(f"🎯 Our UID: {our_uid}")
+                            # bt.logging.info(f"💰 Our stake: {self.metagraph.total_stake[our_uid]}")
+                            # bt.logging.info(f"🌐 Our axon: {self.metagraph.axons[our_uid].ip}:{self.metagraph.axons[our_uid].port}")
 
                             # Check if our axon is properly registered
                             if (self.metagraph.axons[our_uid].ip == '0.0.0.0' or self.metagraph.axons[our_uid].port == 0):
@@ -152,8 +161,6 @@ class CompanyIntelligenceMiner:
         finally:
             bt.logging.info("⏹️  Stopping axon...")
             self.axon.stop()
-
-            await self.api_manager.close()
             bt.logging.info("✅ Miner stopped")
 
 
